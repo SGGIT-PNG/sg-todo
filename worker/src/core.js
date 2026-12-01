@@ -532,13 +532,17 @@ export function bucket(t, rules = RULES_DEFAULT, nowMs = Date.now()) {
     if (dleft < 0) { tags.push({ t: '마감 ' + (-dleft) + '일 지남', tone: 'red' }); alert = true; }
     else tags.push({ t: '마감 ' + (dleft === 0 ? '오늘' : 'D-' + dleft), tone: dleft <= rules.soonDays ? 'amber' : 'plain' });
   }
+  if (t.status === 'task') {   // 할 일 — 짧게 끝낼 일. 시작일이 앞날이어도 바로 할 일 칸(2026-12-01 사장님: 저녁에 넣은 내일 일도 바로 보이게) — 「12/02부터」로만 표시
+    if (start > today) {
+      const when = start === addDays(today, 1) ? '내일부터' : start.slice(5).replace('-', '/') + '부터';
+      return Object.assign({ col: 'task', turn: 'ours', days: 0, alert, tags, reason: [when].concat(tags.map(x => x.t)).join(' · ') }, stageInfo);
+    }
+    const d = daysBetween(start, today);
+    return Object.assign({ col: 'task', turn: 'ours', days: d, alert, tags, reason: [d === 0 ? '오늘' : d + '일째'].concat(tags.map(x => x.t)).join(' · ') }, stageInfo);
+  }
   if (start > today) {
     const left = daysBetween(today, start);
     return Object.assign({ col: 'todo', turn: 'date', days: left, alert, tags, reason: [dayTag('todo', left)].concat(tags.map(x => x.t)).join(' · ') }, stageInfo);
-  }
-  if (t.status === 'task') {   // 할 일 — 짧게 끝낼 일. 며칠째 묵었는지 + 마감(넣었으면). 오래 끈 일 빨간 표시는 진행 업무만
-    const d = daysBetween(start, today);
-    return Object.assign({ col: 'task', turn: 'ours', days: d, alert, tags, reason: [d === 0 ? '오늘' : d + '일째'].concat(tags.map(x => x.t)).join(' · ') }, stageInfo);
   }
   const days = daysBetween(start, today) + 1;   // 시작한 날 = 1일째
   if (days >= rules.stallDays) alert = true;     // 오래 끈 일
