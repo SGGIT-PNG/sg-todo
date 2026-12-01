@@ -2,8 +2,8 @@
 // 쓰기 창구(Worker)와 할 일 웹 화면이 같은 규칙을 쓰도록 이 파일 하나에 모은다.
 // 설계: sgcrm/TODO_ARCHITECTURE.md §3
 
-export const STATUSES = ['inbox', 'wait', 'ing', 'waiting', 'hold', 'idea', 'done', 'cancel'];
-export const STATUS_LABEL = { wait: '진행', ing: '진행', inbox: '검토할 일', waiting: '기다리는 중', hold: '장기 대기', idea: '제안', done: '완료', cancel: '취소' };
+export const STATUSES = ['inbox', 'wait', 'ing', 'task', 'waiting', 'hold', 'idea', 'done', 'cancel'];
+export const STATUS_LABEL = { wait: '진행', ing: '진행', inbox: '검토할 일', task: '할 일', waiting: '기다리는 중', hold: '장기 대기', idea: '제안', done: '완료', cancel: '취소' };
 // 칸 — 시작일이 오면 진행 업무, 아직이면 예정 업무, 끝나면 완료 (2026-10-11 사장님 지시)
 //   + 제안 업무(status idea): 업체와 상관없이 우리가 먼저 제안하려는 일. 시작일과 상관없이 이 칸에 머물고,
 //     실제로 맡으면(status ing/wait) 하고 있는·예정 업무로 옮겨 간다
@@ -24,8 +24,9 @@ export function holdKindOf(t) { return HOLD_KINDS.includes(t && t.holdKind) ? t.
 //   🟠 진행(ing) = 우리 차례 · ⏳ 기다림(wait) = 📨 업체 차례·🏛 기관 차례(status waiting, waitOn) + 장기 대기(status hold)
 //   📅 예정(todo) = 날짜 차례 · 📞 통화 · 💡 제안 · 완료(결과 result ok/fail — 부결·불합격은 「종료(부결)」)
 //   업무 종류별 단계(flow·stage): FLOWS — 단계마다 차례가 정해져 있고 버튼(acts)을 누르면 다음 단계·차례·확인일이 저절로 바뀐다
-export const COLS = ['check', 'call', 'ing', 'wait', 'todo', 'idea', 'done'];
-export const COL_LABEL = { check: '검토할 일', call: '📞 통화', ing: '진행 — 우리 차례', wait: '⏳ 기다림', hold: '장기 대기', todo: '예정 업무', idea: '제안 업무', done: '완료 업무', trash: '휴지통' };
+export const COLS = ['check', 'call', 'ing', 'task', 'wait', 'todo', 'idea', 'done'];
+// 할 일(col task, 2026-12-01 사장님): 진행·제안 등 단계와 상관없이 알아보거나 짧게 끝낼 일. 날짜가 앞날이면 그날까지 예정, 그날부터 할 일 칸
+export const COL_LABEL = { check: '검토할 일', call: '📞 통화', ing: '진행 — 우리 차례', task: '할 일', wait: '⏳ 기다림', hold: '장기 대기', todo: '예정 업무', idea: '제안 업무', done: '완료 업무', trash: '휴지통' };
 export const KINDS = ['call', 'doc', 'apply', 'visit', 'chase', 'internal'];
 export const KIND_LABEL = { call: '전화', doc: '서류', apply: '신청', visit: '방문', chase: '독촉', internal: '내부' };
 // 업무 분야(중분류) — SGCRM DEFAULT_CAT_META와 같은 id. 화면은 칸 안을 이 순서로 묶는다 (2026-10-12)
@@ -419,7 +420,7 @@ export function applyChange(old, upd, actor, nowMs = Date.now()) {
     // 기다림(업체·기관)에 들어가면 기다린 날을 세고 3일 뒤 체크, 장기 대기는 2주 뒤 체크
     if (next.status === 'waiting' && !('waitSince' in upd)) { next.waitSince = nowMs; if (!('checkAt' in upd)) next.checkAt = addDays(tdy, CHECK_DAYS); next.checks = 0; }
     if (next.status === 'hold' && !('checkAt' in upd)) next.checkAt = addDays(tdy, LONG_DAYS);
-    if (['wait', 'ing', 'inbox', 'idea', 'done', 'cancel'].includes(next.status) && old && (old.status === 'waiting' || old.status === 'hold')) {
+    if (['wait', 'ing', 'task', 'inbox', 'idea', 'done', 'cancel'].includes(next.status) && old && (old.status === 'waiting' || old.status === 'hold')) {
       if (!('waitSince' in upd)) next.waitSince = null; if (!('checkAt' in upd)) next.checkAt = ''; if (!('waitOn' in upd) && old.waitOn) next.waitOn = '';
     }
     if (old && old.result && next.status !== 'done' && !('result' in upd)) next.result = '';   // 다시 열면 결과 지움
@@ -534,6 +535,10 @@ export function bucket(t, rules = RULES_DEFAULT, nowMs = Date.now()) {
   if (start > today) {
     const left = daysBetween(today, start);
     return Object.assign({ col: 'todo', turn: 'date', days: left, alert, tags, reason: [dayTag('todo', left)].concat(tags.map(x => x.t)).join(' · ') }, stageInfo);
+  }
+  if (t.status === 'task') {   // 할 일 — 짧게 끝낼 일. 며칠째 묵었는지 + 마감(넣었으면). 오래 끈 일 빨간 표시는 진행 업무만
+    const d = daysBetween(start, today);
+    return Object.assign({ col: 'task', turn: 'ours', days: d, alert, tags, reason: [d === 0 ? '오늘' : d + '일째'].concat(tags.map(x => x.t)).join(' · ') }, stageInfo);
   }
   const days = daysBetween(start, today) + 1;   // 시작한 날 = 1일째
   if (days >= rules.stallDays) alert = true;     // 오래 끈 일

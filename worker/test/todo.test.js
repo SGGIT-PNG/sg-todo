@@ -565,3 +565,20 @@ test('⏸ 장기 대기 두 가지 — 업체 회신 대기 · 내부 장기 대
   await updateTodo(ctxOf(db), 'T-1', { status: 'ing' });
   assert.equal(db.store.get('todos/T-0001').holdKind, null);   // 다시 진행하면 종류도 지움
 });
+
+test('할 일 — 짧게 끝낼 일 칸, 날짜가 앞날이면 그날까지 예정', async () => {
+  const db = fakeDb({});
+  await createTodo(ctxOf(db), { text: '세무사에게 가지급금 해결 방법 알아보기', status: 'task' });
+  await createTodo(ctxOf(db), { text: '견적서 보내기', status: 'task', start: '2026-10-12', due: '2026-10-14' });
+  let t = (await listTodos(db, { view: 'task' }, NOW)).items;
+  assert.equal(t.length, 1); assert.equal(t[0].col, 'task'); assert.match(t[0].reason, /^오늘/);
+  assert.equal((await listTodos(db, { view: 'todo' }, NOW)).items[0].text, '견적서 보내기');    // 앞날이면 예정
+  t = (await listTodos(db, { view: 'task' }, NOW + 5 * DAY)).items;
+  assert.equal(t.length, 2);                                                                     // 그날부터 할 일 칸
+  assert.ok(t.find(x => x.text === '세무사에게 가지급금 해결 방법 알아보기').reason.startsWith('5일째'));
+  t = (await listTodos(db, { view: 'task' }, NOW + 8 * DAY)).items.find(x => x.text === '견적서 보내기');
+  assert.equal(t.alert, true);                                                                   // 마감 지나면 빨간 표시
+  assert.equal((await listTodos(db, { view: 'open' }, NOW)).total, 2);                           // open에도 들어감
+  await updateTodo(ctxOf(db), 'T-0001', { status: 'ing' });
+  assert.equal((await listTodos(db, { view: 'ing' }, NOW)).total, 1);                            // 진행으로 옮기기
+});

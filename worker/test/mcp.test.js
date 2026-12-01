@@ -166,7 +166,7 @@ test('MCP 도구 — 추가·완료·수정·조회·바뀐 것·삭제·되살�
   assert.equal(t1.source, 'chat'); assert.equal(t1.createdBy, '정석진');
   // 조회
   r = await tool('todo_list', {});
-  assert.match(r.text, /검토할 일 \+ 진행 \+ 기다림 \+ 예정 2건/);
+  assert.match(r.text, /검토할 일 \+ 진행 \+ 할 일 \+ 기다림 \+ 예정 2건/);
   assert.match(r.text, /T-0001 \[진행 · 오늘 시작 · 마감 D-2\] ㈜하이퍼다인 — 벤처 서류 요청 · 정석진/);
   // 「내일부터」 → 예정 업무
   r = await tool('todo_add', { text: '현장 방문', start: '내일', author: '김학미' });

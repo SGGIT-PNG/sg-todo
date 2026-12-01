@@ -226,6 +226,8 @@ aside{display:none}   /* 「방금 바뀐 것」은 관리 탭으로 옮김(2026
 .sec.c-ing>h2{border-left-color:var(--ing);background:linear-gradient(90deg,rgba(255,146,43,.24),rgba(255,146,43,.04));color:#FFC078}
 .sec.c-todo>h2{border-left-color:var(--todo);background:linear-gradient(90deg,rgba(116,192,252,.22),rgba(116,192,252,.04));color:#A5D8FF}
 .sec.c-idea>h2{border-left-color:var(--idea);background:linear-gradient(90deg,rgba(56,217,169,.2),rgba(56,217,169,.04));color:#96F2D7}
+.sec.c-task>h2{border-left-color:#A9E34B;background:linear-gradient(90deg,rgba(169,227,75,.2),rgba(169,227,75,.04));color:#D8F5A2}   /* 할 일(2026-12-01) */
+.days.task{color:#C0EB75}.counts div.task b{color:#C0EB75}
 .sec.c-hold>h2{border-left-color:var(--hold);background:linear-gradient(90deg,rgba(173,181,189,.18),rgba(173,181,189,.03));color:#DEE2E6}
 /* 검토할 일 · ⏳ 기다림 (2026-10-28 「누구 차례」 — 확인할 날은 칸이 아니라 ⏰ 표시) */
 .sec.c-check>h2{border-left-color:#FFD43B;background:linear-gradient(90deg,rgba(255,212,59,.24),rgba(255,212,59,.04));color:#FFE066}
@@ -349,8 +351,9 @@ table.mig td,table.mig th{border-bottom-color:var(--border)}
   <section>
     <div class="quick">
       <div class="qrow">
-        <input id="quick" placeholder="할 일 입력 — 예: 하이퍼다인 벤처 서류 독촉 · 내일부터 현장 방문" autocomplete="off" oninput="quickHint()" onkeydown="if(event.key==='Enter'&&!event.isComposing)quickAdd()">
+        <input id="quick" placeholder="업무 입력 — 예: 하이퍼다인 벤처 서류 독촉 · 내일부터 현장 방문" autocomplete="off" oninput="quickHint()" onkeydown="if(event.key==='Enter'&&!event.isComposing)quickAdd()">
         <button class="btn primary" onclick="quickAdd()">추가</button>
+        <button class="btn" onclick="quickAdd('task')" title="알아보거나 짧게 끝낼 일 — 할 일 칸 (날짜를 쓰면 그날부터)">할 일로</button>
         <button class="btn" onclick="quickAdd('inbox')" title="우리가 생각해 낸 일 — 검토할 일 칸에 올라가 둘이 할지 말지 정함 (업체가 부탁한 일은 그냥 「추가」 = 오늘부터 진행)">검토할 일로</button>
         <button class="btn" onclick="openEdit(null)" title="자세히 추가">＋</button>
       </div>
@@ -519,6 +522,7 @@ function rowHtml(t, _i, noCat) {   // noCat: 분야별로 묶인 곳에서는 �
   if (b.col === 'ing') head = '<span class="days' + (b.alert ? ' alert' : '') + '">' + core.dayTag('ing', b.days) + '</span>';
   else if (b.col === 'todo') head = '<span class="days todo">' + core.dayTag('todo', b.days) + '</span><span style="color:var(--text3)">' + md(t._start || core.startOf(t)) + ' 시작</span>';
   else if (b.col === 'call') head = '<span class="days call' + (b.alert ? ' alert' : '') + '">📞 ' + (b.alert ? '놓친 통화 ' + md(t._start || core.startOf(t)) : b.days === 0 ? '오늘' : b.days === 1 ? '내일' : md(t._start || core.startOf(t))) + ' ' + (t.callTime ? esc(t.callTime) : '시간 미정') + '</span>';
+  else if (b.col === 'task') head = '<span class="days task">' + (b.days === 0 ? '오늘' : b.days + '일째') + '</span>';
   else if (b.col === 'idea') head = '<span class="days idea">💡 제안</span><span style="color:var(--text4)">' + (b.days === 0 ? '오늘 등록' : '등록 ' + b.days + '일 전') + '</span>';
   else if (b.check === 'inbox') head = '<span class="days check">' + (b.days === 0 ? '오늘 등록' : '검토 ' + b.days + '일째') + '</span>';
   else if (b.col === 'check' || b.col === 'wait') head = '<span class="days ' + (b.waitOn === 'org' ? 'org' : 'wait') + '">' + waitHead(b) + '</span>'
@@ -573,6 +577,7 @@ function actBtns(t, b) {
     + (t.status === 'waiting' ? B('hold', '장기 대기', '오래 걸릴 일 — 2주마다 확인') : '');
   let h = '';
   if (b.col === 'call') return B('recall', '다시 잡기', '통화 날짜·시각 바꾸기');
+  if (b.col === 'task') return B('ing', '진행으로', '오래 걸리는 업체 업무가 됨 — 진행 칸으로') + B('postpone', '미루기', '시작일 미루기(그날까지 예정)');
   if (flow) h += stepBtns(t);
   if (b.col === 'todo') h += B('ing', '지금 시작', '시작일을 오늘로');
   else h += B('waiting', '기다림', '업체·기관에 넘김 — 3일마다 ⏰ 확인 표시');
@@ -643,9 +648,9 @@ function render() {
   if (!started) return;
   const el = document.getElementById('view');
   const all = withBucket(live());
-  const g = { check: [], call: [], ing: [], wait: [], todo: [], idea: [], done: [] };
+  const g = { check: [], call: [], ing: [], task: [], wait: [], todo: [], idea: [], done: [] };
   all.forEach(t => (g[t._b.col] || g.done).push(t));
-  g.check.sort(sortCheck); g.call.sort(sortCall); g.ing.sort(sortIng); g.wait.sort(sortCheck); g.todo.sort(sortTodo); g.idea.sort(sortIdea); g.done.sort(sortDone);
+  g.check.sort(sortCheck); g.call.sort(sortCall); g.ing.sort(sortIng); g.task.sort(sortIng); g.wait.sort(sortCheck); g.todo.sort(sortTodo); g.idea.sort(sortIdea); g.done.sort(sortDone);
   const today = core.kstToday();
   const recent = g.done.filter(t => doneDay(t) >= core.addDays(today, -6));
   const alerts = g.ing.filter(t => t._b.alert).length + g.todo.filter(t => t._b.alert).length;
@@ -656,6 +661,7 @@ function render() {
     // 진행·제안을 맨 앞에 크게(2026-12-01 사장님: 가장 많이 쓰는 두 칸)
     + '<div class="big ing"><b style="color:' + (alerts ? 'var(--danger)' : 'var(--ing)') + '">' + g.ing.length + '</b><span>🟠 진행' + (alerts ? ' (🔴' + alerts + ')' : '') + '</span></div>'
     + '<div class="big idea"><b style="color:var(--idea)">' + g.idea.length + '</b><span>💡 제안</span></div>'
+    + '<div class="task"><b>' + g.task.length + '</b><span>할 일</span></div>'
     + '<div><b style="color:' + (g.check.length ? '#FFD43B' : 'var(--text4)') + '">' + g.check.length + '</b><span>검토할 일</span></div>'
     + '<div><b style="color:var(--todo)">' + g.todo.length + '</b><span>📅 예정</span></div>'
     + '<div><b style="color:' + (missed ? 'var(--danger)' : 'var(--call)') + '">' + (callsToday + missed) + '</b><span>' + (missed ? '📞 오늘·놓친 통화' : '📞 오늘 통화') + '</span></div>'
@@ -674,14 +680,15 @@ function render() {
       + '<div class="bcol">' + section('🟠 진행', '우리가 하고 있는 일 · 며칠째인지 · 업무 분야별', g.ing, true, 'c-ing', true) + '</div>'
       + '<div class="bcol">' + section('💡 제안', '업체가 맡기기 전, 우리가 먼저 제안할 일', g.idea, true, 'c-idea', true) + '</div>'
       + '<div class="bcol bcol3">'
+        + section('할 일', '알아보거나 짧게 끝낼 일 · 진행·제안 단계와 상관없이', g.task, true, 'c-task', true)
         + (g.check.length ? section('검토할 일', '우리가 생각해 낸 일 · 할지 말지 정하기', g.check, true, 'c-check', 'check') : '')
-        + section('📅 예정', '시작일이 아직 · 그날이 되면 진행으로', g.todo, true, 'c-todo', true)
+        + section('📅 예정', '시작일이 아직 · 그날이 되면 진행·할 일로', g.todo, true, 'c-todo', true)
         + section('📞 통화', '날짜·시각을 정한 약속만 · 날짜 지나도 안 한 통화는 빨갛게', g.call, true, 'c-call')
         + section('⏳ 기다림' + (dueN ? '<span class="dueb">⏰ 확인 ' + dueN + '</span>' : ''), '업체·기관 차례 · 눌러서 펼치기', g.wait, true, 'c-wait' + (dueN ? ' hasdue' : ''), 'wait')
         + section('✔️ 완료', '최근 7일 · 전체는 「완료·휴지통」', recent, recent.length <= 8, 'c-done')
       + '</div></div>';
   } else if (view === 'company') {
-    const open = all.filter(t => ['check', 'call', 'ing', 'wait', 'todo', 'idea'].includes(t._b.col));   // 기업별에는 통화·제안거리도 같이
+    const open = all.filter(t => ['check', 'call', 'ing', 'task', 'wait', 'todo', 'idea'].includes(t._b.col));   // 기업별에는 통화·제안거리도 같이
     const groups = {};
     open.forEach(t => { const k = t.bizno || '_none'; (groups[k] = groups[k] || []).push(t); });
     const alertN = k => groups[k].filter(t => t._b.alert).length;
@@ -690,8 +697,8 @@ function render() {
       return alertN(b) - alertN(a) || groups[b].length - groups[a].length;
     });
     el.innerHTML = counts + warn + (keys.length ? keys.map(k => {
-      const ord = { check: 0, call: 1, ing: 2, wait: 3, todo: 4, idea: 5 };
-      const list = groups[k].sort((a, b) => (a._b.col === b._b.col ? (a._b.col === 'ing' ? sortIng(a, b) : a._b.col === 'call' ? sortCall(a, b) : a._b.col === 'idea' ? sortIdea(a, b) : a._b.col === 'check' ? sortCheck(a, b) : a._b.col === 'wait' ? sortHold(a, b) : sortTodo(a, b)) : ord[a._b.col] - ord[b._b.col]));
+      const ord = { check: 0, call: 1, ing: 2, task: 3, wait: 4, todo: 5, idea: 6 };
+      const list = groups[k].sort((a, b) => (a._b.col === b._b.col ? ((a._b.col === 'ing' || a._b.col === 'task') ? sortIng(a, b) : a._b.col === 'call' ? sortCall(a, b) : a._b.col === 'idea' ? sortIdea(a, b) : a._b.col === 'check' ? sortCheck(a, b) : a._b.col === 'wait' ? sortHold(a, b) : sortTodo(a, b)) : ord[a._b.col] - ord[b._b.col]));
       const n = alertN(k), ideas = list.filter(t => t._b.col === 'idea').length;
       return section(k === '_none' ? '기업 연결 없음' : '🏢 ' + esc(shortCo(list[0].companyName)), (n ? '<span style="color:var(--danger)">빨간 표시 ' + n + '</span> ' : '') + (ideas ? '<span style="color:var(--idea)">💡 제안 ' + ideas + '</span>' : ''), list);
     }).join('') : '<div class="sec"><div class="empty">열린 할 일이 없습니다</div></div>');
@@ -699,7 +706,7 @@ function render() {
     const d0 = new Date(today + 'T00:00:00Z'); const dow = (d0.getUTCDay() + 6) % 7;   // 월=0
     const mon = core.addDays(today, -dow + weekOffset * 7);
     const days = [...Array(7)].map((_, i) => core.addDays(mon, i));
-    const open = all.filter(t => t._b.col === 'ing' || t._b.col === 'todo');
+    const open = all.filter(t => t._b.col === 'ing' || t._b.col === 'task' || t._b.col === 'todo');
     const over = open.filter(t => t.dueDate && t.dueDate < today).sort(sortIng);
     const item = (t, kind) => '<div class="it ' + kind + '" onclick="openTask(\'' + esc(t._id) + '\')">' + (kind === 'start' ? '▶ ' : '⏰ ') + (t.companyName ? '<b>' + esc(shortCo(t.companyName)) + '</b> ' : '') + esc(textOf(t)) + '</div>';
     const doneOn = d => g.done.filter(t => t.status === 'done' && doneDay(t) === d);
@@ -1065,7 +1072,7 @@ function parseQuick(raw) {
 }
 function quickHint() {
   const v = document.getElementById('quick').value, el = document.getElementById('quick-hint');
-  if (!v.trim()) { el.textContent = 'Enter로 저장. 시작일은 오늘 — 「내일부터」「10/20」이면 그날 시작(예정 업무), 「10/30까지」는 마감. 맨 앞에 「제안」을 쓰면 💡 제안 업무(날짜는 적었을 때만). 「내일 2시 ○○ 통화」는 📞 통화. 할지 말지 정할 우리 생각은 「검토할 일로」 버튼. 기업명은 알아서 연결합니다.'; return; }
+  if (!v.trim()) { el.textContent = 'Enter로 저장. 시작일은 오늘 — 「내일부터」「10/20」이면 그날 시작(예정 업무), 「10/30까지」는 마감. 맨 앞에 「제안」을 쓰면 💡 제안 업무(날짜는 적었을 때만). 「내일 2시 ○○ 통화」는 📞 통화. 알아보거나 짧게 끝낼 일은 「할 일로」, 할지 말지 정할 우리 생각은 「검토할 일로」 버튼. 기업명은 알아서 연결합니다.'; return; }
   const p = parseQuick(v);
   const today = core.kstToday();
   el.innerHTML = '→ ' + (p.co ? '🏢 <b>' + esc(p.co.name) + '</b>' : '기업 없음')
@@ -1074,11 +1081,12 @@ function quickHint() {
     + (p.due ? (p.idea ? ' · 종료 <b>' : ' · ⏰ 마감 <b>') + p.due + '</b>' : '');
 }
 async function quickAdd(as) {
-  const inp = document.getElementById('quick'); const raw = inp.value.trim(); if (!raw) { if (as === 'inbox') toast('검토할 일 내용을 먼저 적어 주세요 (예: 김종휘 세무사에게 가지급금 해결 방법 알아보기)', true); return; }
+  const inp = document.getElementById('quick'); const raw = inp.value.trim(); if (!raw) { if (as === 'task') toast('할 일 내용을 먼저 적어 주세요 (예: 견적서 보내기)', true); if (as === 'inbox') toast('검토할 일 내용을 먼저 적어 주세요 (예: 김종휘 세무사에게 가지급금 해결 방법 알아보기)', true); return; }
   const p = parseQuick(raw);
   if (as === 'inbox') { p.inbox = true; p.call = false; p.idea = false; }
+  if (as === 'task') { p.task = true; p.call = false; p.idea = false; }
   try {
-    const body = { text: p.text }; if (p.start) body.start = p.start; if (p.due) body.due = p.due; if (p.idea) body.status = 'idea'; if (p.inbox) body.status = 'inbox';
+    const body = { text: p.text }; if (p.start) body.start = p.start; if (p.due) body.due = p.due; if (p.idea) body.status = 'idea'; if (p.inbox) body.status = 'inbox'; if (p.task) body.status = 'task';
     if (p.call) { body.kind = 'call'; if (p.time) body.time = p.time; }
     const r = await api('POST', '/api/todos', body);
     inp.value = ''; quickHint(); toast(esc(r.label) + ' 추가됨'); inp.focus();
@@ -1105,7 +1113,7 @@ function openEdit(id) {
     + '</div>'
     + '<div class="grid2">'
       + '<div class="fg"><label>상태</label><select id="f-status" onchange="fStatusChange(this.value)">'
-        + opt([['inbox', '검토할 일 (할지 말지 정하기)'], ['wait', '🟠 진행 (우리 차례)'], ['waiting', '⏳ 기다림 (업체·기관 차례)'], ['hold:reply', '🗄 장기 대기 — 회신'], ['hold:internal', '🗂 장기 대기 — 내부'], ['idea', '💡 제안 (아직 안 맡음)']].concat(t ? [['done', '완료'], ['cancel', '취소(안 하기로 함)']] : []), t ? (t.status === 'ing' ? 'wait' : t.status === 'hold' ? 'hold:' + core.holdKindOf(t) : t.status) : 'wait') + '</select></div>'
+        + opt([['inbox', '검토할 일 (할지 말지 정하기)'], ['wait', '🟠 진행 (우리 차례)'], ['task', '할 일 (알아보기·짧게 끝낼 일)'], ['waiting', '⏳ 기다림 (업체·기관 차례)'], ['hold:reply', '🗄 장기 대기 — 회신'], ['hold:internal', '🗂 장기 대기 — 내부'], ['idea', '💡 제안 (아직 안 맡음)']].concat(t ? [['done', '완료'], ['cancel', '취소(안 하기로 함)']] : []), t ? (t.status === 'ing' ? 'wait' : t.status === 'hold' ? 'hold:' + core.holdKindOf(t) : t.status) : 'wait') + '</select></div>'
       + '<div class="fg"><label>&nbsp;</label><label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--text)"><input type="checkbox" id="f-hi" style="width:auto"' + (t && t.priority === 'high' ? ' checked' : '') + '> <span style="color:#DC2626">★</span> 긴급</label></div>'
     + '</div>'
     + '<div class="grid2' + (t && (t.status === 'waiting' || (t.status === 'hold' && core.holdKindOf(t) === 'reply')) ? '' : ' hidden') + '" id="f-wbox">'
