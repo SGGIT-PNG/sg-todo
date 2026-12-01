@@ -195,7 +195,10 @@ header .logo{height:38px;width:auto;display:block;flex-shrink:0;filter:drop-shad
 .tabs button:hover{background:rgba(255,255,255,.08);color:#fff}
 .tabs button.on{background:linear-gradient(145deg,#5FA8FF,#3B5BDB);color:#fff;box-shadow:0 6px 18px rgba(59,91,219,.45)}
 main{max-width:1760px;padding:20px 24px 80px;gap:22px;grid-template-columns:minmax(0,1fr)}
-@media (min-width:1700px){main{grid-template-columns:minmax(0,1fr) 320px}}   /* 「방금 바뀐 것」은 아주 넓은 화면에서만 옆, 그 밖에는 아래 */
+aside{display:none}   /* 「방금 바뀐 것」은 관리 탭으로 옮김(2026-12-01 사장님: 잘 안 봄) */
+.counts div.big{border-width:2px}.counts div.big b{font-size:40px}.counts div.big.ing{border-color:rgba(255,146,43,.55)}.counts div.big.idea{border-color:rgba(56,217,169,.55)}
+.sec>h2 .dueb{background:#FFD43B;color:#1a1a1a;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:800;margin-left:8px}
+.sec.c-wait.hasdue>h2{border-left-color:#FFD43B}
 /* 공통 유리 카드 */
 .sec,.quick,.counts div{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);backdrop-filter:blur(8px)}
 .btn{background:rgba(255,255,255,.07);border-color:var(--border2);color:var(--text)}
@@ -650,34 +653,31 @@ function render() {
   const lp = leads.map(l => LD.presentLead(l, now())), lNew = lp.filter(x => x.col === 'new').length, lCall = lp.filter(x => x.col === 'call').length, lAlert = lp.filter(x => x.alert).length;
   const dueN = g.wait.filter(t => t._b.check === 'due' || t._b.check === 'long').length;
   const counts = '<div class="counts">'
-    + (lNew + lCall ? '<div class="lead" onclick="setView(\'leads\')"><b style="color:' + (lAlert ? 'var(--danger)' : '#DB2777') + '">' + (lNew + lCall) + '</b><span>📣 광고 DB 전화 (새 ' + lNew + ')</span></div>' : '')
-    + '<div><b style="color:' + (missed ? 'var(--danger)' : 'var(--call)') + '">' + (callsToday + missed) + '</b><span>' + (missed ? '📞 오늘·놓친 통화' : '📞 오늘 통화') + '</span></div>'
+    // 진행·제안을 맨 앞에 크게(2026-12-01 사장님: 가장 많이 쓰는 두 칸)
+    + '<div class="big ing"><b style="color:' + (alerts ? 'var(--danger)' : 'var(--ing)') + '">' + g.ing.length + '</b><span>🟠 진행' + (alerts ? ' (🔴' + alerts + ')' : '') + '</span></div>'
+    + '<div class="big idea"><b style="color:var(--idea)">' + g.idea.length + '</b><span>💡 제안</span></div>'
     + '<div><b style="color:' + (g.check.length ? '#FFD43B' : 'var(--text4)') + '">' + g.check.length + '</b><span>검토할 일</span></div>'
-    + '<div><b style="color:' + (dueN ? '#FFD43B' : 'var(--text4)') + '">' + dueN + '</b><span>⏰ 오늘 확인할 것</span></div>'
-    + '<div><b style="color:' + (alerts ? 'var(--danger)' : 'var(--ing)') + '">' + g.ing.length + '</b><span>🟠 우리 차례' + (alerts ? ' (🔴' + alerts + ')' : '') + '</span></div>'
-    + '<div><b style="color:var(--waiting)">' + g.wait.length + '</b><span>⏳ 기다림</span></div>'
     + '<div><b style="color:var(--todo)">' + g.todo.length + '</b><span>📅 예정</span></div>'
-    + '<div><b style="color:var(--idea)">' + g.idea.length + '</b><span>💡 제안</span></div>'
-    + '<div><b style="color:var(--ok)">' + recent.length + '</b><span>최근 7일 완료</span></div></div>';
+    + '<div><b style="color:' + (missed ? 'var(--danger)' : 'var(--call)') + '">' + (callsToday + missed) + '</b><span>' + (missed ? '📞 오늘·놓친 통화' : '📞 오늘 통화') + '</span></div>'
+    + '<div><b style="color:' + (dueN ? '#FFD43B' : 'var(--waiting)') + '">' + g.wait.length + '</b><span>⏳ 기다림' + (dueN ? ' (⏰' + dueN + ')' : '') + '</span></div>'
+    + '<div><b style="color:var(--ok)">' + recent.length + '</b><span>최근 7일 완료</span></div>'
+    + (lNew + lCall ? '<div class="lead" onclick="setView(\'leads\')"><b style="color:' + (lAlert ? 'var(--danger)' : '#DB2777') + '">' + (lNew + lCall) + '</b><span>📣 광고 DB 전화 (새 ' + lNew + ')</span></div>' : '')
+    + '</div>';
   const unnumbered = todos.filter(t => !t.no).length;
   const noStart = todos.filter(t => t.no && !t.startDate && !t.deletedAt && t.status !== 'idea').length;   // 제안은 날짜가 없어도 정상
   const warn = (unnumbered ? '<div class="sec warnbox"><div class="empty" style="color:#92400E">번호가 없는 옛 할 일이 ' + unnumbered + '건 있습니다. 이 할 일들은 <b>관리 → 번호 붙이기</b> 뒤에 완료·수정할 수 있습니다.</div></div>' : '')
     + (noStart ? '<div class="sec warnbox"><div class="empty" style="color:#92400E">시작일이 비어 있는 할 일이 ' + noStart + '건 있습니다(지금은 등록한 날로 계산해 보여 줍니다). <b>관리 → 시작일 채우기</b>로 저장해 두세요.</div></div>' : '');
 
   if (view === 'today') {
-    // 🗂 보드(2026-10-17 사장님: TV 현황 느낌) — 넓은 화면: 진행 │ 통화·예정·제안 │ 광고 DB·완료, 휴대폰은 위에서 아래로
+    // 🗂 보드(2026-12-01 사장님: 진행·제안이 가장 중요) — 넓은 화면: 진행 │ 제안 │ 검토·예정·통화·기다림(접힘)·완료, 휴대폰은 위에서 아래로
     el.innerHTML = counts + warn + '<div class="board">'
-      + '<div class="bcol">'
-        + section('검토할 일', '우리가 생각해 낸 일 · 두 대표가 같이 보고 할지 말지 정함', g.check, true, 'c-check', 'check')
-        + section('🟠 진행 — 우리 차례', '시작일이 온 일 · 며칠째인지 · 업무 분야별', g.ing, true, 'c-ing', true)
-      + '</div>'
-      + '<div class="bcol">'
-        + section('⏳ 기다림', '업체·기관 차례 · 기다린 지 3일이면 맨 위 ⏰ 오늘 확인할 것 · 2주 넘으면 장기 대기', g.wait, true, 'c-wait', 'wait')
-      + '</div>'
+      + '<div class="bcol">' + section('🟠 진행', '우리가 하고 있는 일 · 며칠째인지 · 업무 분야별', g.ing, true, 'c-ing', true) + '</div>'
+      + '<div class="bcol">' + section('💡 제안', '업체가 맡기기 전, 우리가 먼저 제안할 일', g.idea, true, 'c-idea', true) + '</div>'
       + '<div class="bcol bcol3">'
-        + section('📅 예정 — 날짜 차례', '시작일이 아직 · 그날이 되면 진행으로', g.todo, true, 'c-todo', true)
+        + (g.check.length ? section('검토할 일', '우리가 생각해 낸 일 · 할지 말지 정하기', g.check, true, 'c-check', 'check') : '')
+        + section('📅 예정', '시작일이 아직 · 그날이 되면 진행으로', g.todo, true, 'c-todo', true)
         + section('📞 통화', '날짜·시각을 정한 약속만 · 날짜 지나도 안 한 통화는 빨갛게', g.call, true, 'c-call')
-        + section('💡 제안', '업체가 맡기기 전, 우리가 먼저 제안할 일', g.idea, true, 'c-idea', true)
+        + section('⏳ 기다림' + (dueN ? '<span class="dueb">⏰ 확인 ' + dueN + '</span>' : ''), '업체·기관 차례 · 눌러서 펼치기', g.wait, true, 'c-wait' + (dueN ? ' hasdue' : ''), 'wait')
         + section('✔️ 완료', '최근 7일 · 전체는 「완료·휴지통」', recent, recent.length <= 8, 'c-done')
       + '</div></div>';
   } else if (view === 'company') {
@@ -1136,7 +1136,7 @@ function openEdit(id) {
     history.replaceState(null, '', '#' + label(t));   // hashchange가 안 일어나게 (창이 바뀌지 않도록)
     const hist = acts.filter(a => a.ref === label(t));
     document.getElementById('f-hist').innerHTML = hist.length ? hist.map(a => '<div class="act"><time>' + new Date(a.at).toLocaleString('ko-KR') + '</time>' + esc(a.summary) + '</div>').join('')
-      : '<div class="info">최근 변동 기록은 오른쪽 「방금 바뀐 것」에 20건까지 보입니다.</div>';
+      : '<div class="info">최근 변동 기록은 「관리」 탭 「방금 바뀐 것」에 20건까지 보입니다.</div>';
   }
   setTimeout(() => document.getElementById('f-text').focus(), 50);
 }
@@ -1213,15 +1213,19 @@ function ago(ms) {
   return new Date(ms).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' });
 }
 function renderActs() {
-  document.getElementById('act-n').textContent = acts.length ? acts.length + '건' : '';
-  document.getElementById('acts').innerHTML = acts.length ? acts.map(a => '<div class="act"><time>' + ago(a.at) + (a.via === 'mcp' ? ' · 채팅' : a.via === 'script' ? ' · 자동' : '') + '</time>' + esc(a.summary) + '</div>').join('')
+  const html = acts.length ? acts.map(a => '<div class="act"><time>' + ago(a.at) + (a.via === 'mcp' ? ' · 채팅' : a.via === 'script' ? ' · 자동' : '') + '</time>' + esc(a.summary) + '</div>').join('')
     : '<div class="empty">아직 기록이 없습니다.</div>';
+  document.getElementById('act-n').textContent = acts.length ? acts.length + '건' : '';
+  document.getElementById('acts').innerHTML = html;
+  const a2 = document.getElementById('acts-admin'); if (a2) a2.innerHTML = html;   // 관리 탭에 보이는 「방금 바뀐 것」
 }
 
 // ── 관리: 기존 할 일 번호 붙이기 ──
 function renderAdmin() {
   const n = todos.filter(t => !t.no).length;
-  let h = '<div class="sec"><h2>🔢 기존 할 일 번호 붙이기</h2><div style="padding:12px">'
+  setTimeout(renderActs, 0);
+  let h = '<div class="sec"><h2>🔔 방금 바뀐 것 <small>최근 20건 · 업무 프로그램·채팅·자동 생성</small></h2><div id="acts-admin"></div></div>'
+    + '<div class="sec"><h2>🔢 기존 할 일 번호 붙이기</h2><div style="padding:12px">'
     + '<p style="margin:0 0 10px;font-size:13px;color:var(--text2)">번호가 없는 할 일 <b>' + n + '건</b>에 만든 순서대로 T-번호를 붙입니다. 내용·상태는 바꾸지 않고, 출처·완료일 같은 빈칸만 채웁니다. 이미 번호가 있는 할 일은 건드리지 않으므로 여러 번 눌러도 안전합니다.</p>'
     + '<button class="btn" onclick="migPrev()">① 미리보기</button> '
     + (migPreview && migPreview.count ? '<button class="btn primary" onclick="migApply()">② ' + migPreview.count + '건 적용</button>' : '')
@@ -1302,13 +1306,18 @@ window.addEventListener('hashchange', () => { hashOpened = false; openFromHash()
 // 화면이 실시간으로 다시 그려져도 접힌 칸은 그대로 두려고, 새로 그려질 때마다 다시 적용한다
 const FOLD_LS = 'sgtodo_folded';
 let foldSet = new Set((() => { try { return JSON.parse(localStorage.getItem(FOLD_LS) || '[]'); } catch (e) { return []; } })());
+// 처음엔 접혀 있는 칸 — 눌러서 펼치면 그 기기에서 기억(2026-12-01: 기다림은 잘 안 봄)
+const FOLD_DEF = new Set(['⏳ 기다림']);
+const OPEN_LS = 'sgtodo_opened';
+let openSet = new Set((() => { try { return JSON.parse(localStorage.getItem(OPEN_LS) || '[]'); } catch (e) { return []; } })());
+const isFolded = k => FOLD_DEF.has(k) ? !openSet.has(k) : foldSet.has(k);
 function secKey(h2) {
-  const c = h2.cloneNode(true); c.querySelectorAll('small,.cnt').forEach(x => x.remove());
+  const c = h2.cloneNode(true); c.querySelectorAll('small,.cnt,.dueb').forEach(x => x.remove());
   return c.textContent.replace(/\(\d+\)/g, '').trim();
 }
 function applyFolds() {
   document.querySelectorAll('.sec>h2').forEach(h => {
-    const on = foldSet.has(secKey(h)), sec = h.parentElement;
+    const on = isFolded(secKey(h)), sec = h.parentElement;
     if (sec.classList.contains('fold') !== on) sec.classList.toggle('fold', on);
     h.title = on ? '눌러서 펼치기' : '눌러서 접기';
   });
@@ -1316,10 +1325,10 @@ function applyFolds() {
 document.addEventListener('click', e => {
   const h = e.target.closest('.sec>h2'); if (!h || e.target.closest('button,a,input,select,label')) return;
   const k = secKey(h); if (!k) return;
-  if (foldSet.has(k)) foldSet.delete(k); else foldSet.add(k);
-  try { localStorage.setItem(FOLD_LS, JSON.stringify([...foldSet])); } catch (err) {}
+  if (FOLD_DEF.has(k)) { if (openSet.has(k)) openSet.delete(k); else openSet.add(k); try { localStorage.setItem(OPEN_LS, JSON.stringify([...openSet])); } catch (err) {} }
+  else { if (foldSet.has(k)) foldSet.delete(k); else foldSet.add(k); try { localStorage.setItem(FOLD_LS, JSON.stringify([...foldSet])); } catch (err) {} }
   applyFolds();
-  if (!foldSet.has(k) && h.parentElement.querySelector('#ldroll')) fitLeadRoll();   // 접혀 있던 흐르는 목록은 펼칠 때 높이를 다시 잰다
+  if (!isFolded(k) && h.parentElement.querySelector('#ldroll')) fitLeadRoll();   // 접혀 있던 흐르는 목록은 펼칠 때 높이를 다시 잰다
 });
 new MutationObserver(applyFolds).observe(document.body, { childList: true, subtree: true });
 applyFolds();
